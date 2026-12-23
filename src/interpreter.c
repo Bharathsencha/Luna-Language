@@ -630,6 +630,13 @@ static Value *get_mutable_value(Env *e, AstNode *n) {
     return NULL;
 }
 
+static Value report_zero_division(int line) {
+    error_report_with_context(ERR_RUNTIME, line, 0,
+        "division by zero",
+        "Check that the divisor is not 0 before dividing");
+    return value_null();
+}
+
 // Handles binary operations like +, -, *, /, comparison
 static Value eval_binop(BinOpKind op, Value l, Value r, int line) {
     if (l.type == VAL_POINTER && r.type == VAL_POINTER) {
@@ -656,11 +663,13 @@ static Value eval_binop(BinOpKind op, Value l, Value r, int line) {
             case OP_SUB: return value_int(l.i - r.i);
             case OP_MUL: return value_int(l.i * r.i);
             case OP_DIV: 
-                if (r.i == 0) return value_int(0); 
+                if (r.i == 0) return report_zero_division(line);
                 // Return int if exact division, float otherwise (10/2=5, 10/3=3.333)
                 if (l.i % r.i == 0) return value_int(l.i / r.i);
                 return value_float((double)l.i / (double)r.i);
-            case OP_MOD: return value_int(l.i % r.i);
+            case OP_MOD:
+                if (r.i == 0) return report_zero_division(line);
+                return value_int(r.i == -1 ? 0 : l.i % r.i);
             case OP_EQ: return value_bool(l.i == r.i);
             case OP_NEQ: return value_bool(l.i != r.i);
             case OP_LT: return value_bool(l.i < r.i);
@@ -683,8 +692,15 @@ static Value eval_binop(BinOpKind op, Value l, Value r, int line) {
             case OP_ADD: res = dl + dr; break;
             case OP_SUB: res = dl - dr; break;
             case OP_MUL: res = dl * dr; break;
-            case OP_DIV: res = dr == 0 ? 0 : dl / dr; break;
-            case OP_MOD: res = (long long)dl % (long long)dr; is_res_float=0; break;
+            case OP_DIV:
+                if (dr == 0) return report_zero_division(line);
+                res = dl / dr;
+                break;
+            case OP_MOD:
+                if ((long long)dr == 0) return report_zero_division(line);
+                res = (long long)dr == -1 ? 0 : (long long)dl % (long long)dr;
+                is_res_float = 0;
+                break;
             
             //Fuzzy Comparison for Floats
             case OP_EQ: return value_bool(fabs(dl - dr) < EPSILON);
@@ -1785,8 +1801,8 @@ static Value exec_stmt(Env *e, AstNode *n) {
         case NODE_PRINT: {
             for (int i = 0; i < n->print.args.count; i++) {
                 Value v = eval_expr(e, n->print.args.items[i]);
+                if (i > 0) putchar(' ');
                 value_fprint(stdout, v);
-                putchar(' ');
                 value_free(v);
             }
             putchar('\n');

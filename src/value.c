@@ -602,6 +602,9 @@ static void gc_note_owner_write_value(void *payload, const Value *value) {
         case VAL_CLOSURE:
             if (value->closure) luna_gc_runtime_write_barrier_trusted(value->closure);
             break;
+        case VAL_VM_CLOSURE:
+            if (value->vm_closure) luna_gc_runtime_write_barrier_trusted(value->vm_closure);
+            break;
         case VAL_DATA_TYPE:
             if (value->dtype) luna_gc_runtime_write_barrier_trusted(value->dtype);
             break;
@@ -625,6 +628,7 @@ static void gc_note_owner_write_value(void *payload, const Value *value) {
         case VAL_DENSE_LIST: child = value->dlist;    break;
         case VAL_MAP:       child = value->map;       break;
         case VAL_CLOSURE:   child = value->closure;   break;
+        case VAL_VM_CLOSURE: child = value->vm_closure; break;
         case VAL_DATA_TYPE: child = value->dtype;     break;
         case VAL_TEMPLATE:  child = value->template_obj; break;
         case VAL_BLOC:      child = value->bloc.obj; break;
@@ -657,6 +661,9 @@ static void gc_note_value_overwrite(const Value *value) {
         case VAL_CLOSURE:
             if (value->closure) luna_gc_runtime_write_barrier_trusted(value->closure);
             break;
+        case VAL_VM_CLOSURE:
+            if (value->vm_closure) luna_gc_runtime_write_barrier_trusted(value->vm_closure);
+            break;
         case VAL_DATA_TYPE:
             if (value->dtype) luna_gc_runtime_write_barrier_trusted(value->dtype);
             break;
@@ -669,6 +676,11 @@ static void gc_note_value_overwrite(const Value *value) {
         default:
             break;
     }
+}
+
+void value_gc_note_write(void *owner, const Value *old_value, const Value *new_value) {
+    gc_note_value_overwrite(old_value);
+    gc_note_owner_write_value(owner, new_value);
 }
 
 static void map_init_storage(MapObj *map, int capacity) {

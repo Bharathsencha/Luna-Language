@@ -244,4 +244,8 @@ void value_gc_mark(Value *value, void *ctx);
 void value_root_push(Value *slot);
 void value_root_pop(int count);
 
+// Write barrier for a Value stored directly in a GC object (closed upvalues).
+// old_value may be NULL when nothing is overwritten.
+void value_gc_note_write(void *owner, const Value *old_value, const Value *new_value);
+
 #endif

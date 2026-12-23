@@ -1,0 +1,77 @@
+# Closures keep their own variables after a block or loop iteration ends.
+
+# C-style for: each iteration has its own copy of the loop variable
+let fs = []
+for (let i = 0; i < 3; i++) { append(fs, func() { return i }) }
+let clobber = [10, 20, 30, 40]
+assert(fs[0]() == 0)
+assert(fs[1]() == 1)
+assert(fs[2]() == 2)
+
+# continue still gives every iteration its own copy
+let cs = []
+for (let i = 0; i < 4; i++) {
+    append(cs, func() { return i })
+    if (i % 2 == 0) { continue }
+}
+assert(cs[0]() + cs[1]() * 10 + cs[2]() * 100 + cs[3]() * 1000 == 3210)
+
+# for-in and while
+let gs = []
+for (let x in ["a", "b"]) { append(gs, func() { return x }) }
+assert(gs[0]() == "a")
+assert(gs[1]() == "b")
+
+let hs = []
+let n = 0
+while (n < 3) {
+    let sq = n * n
+    append(hs, func() { return sq })
+    n = n + 1
+    if (n == 2) { break }
+}
+assert(hs[0]() == 0)
+assert(hs[1]() == 1)
+
+# inside functions, with break, and with registers reused afterwards
+func collect() {
+    let out = []
+    for (let i = 0; i < 10; i++) {
+        let label = "item {i}"
+        append(out, func() { return label })
+        if (i == 2) { break }
+    }
+    let a = 100
+    let b = 200
+    let c = 300
+    assert(a + b + c == 600)
+    return out
+}
+let items = collect()
+assert(len(items) == 3)
+assert(items[0]() == "item 0")
+assert(items[2]() == "item 2")
+
+# closures made in one iteration share that iteration's variable
+let pairs = []
+for (let i = 0; i < 2; i++) {
+    let count = i * 10
+    append(pairs, func() { count = count + 1
+        return count })
+    append(pairs, func() { return count })
+}
+pairs[0]()
+pairs[0]()
+pairs[2]()
+assert(pairs[1]() == 2)
+assert(pairs[3]() == 11)
+
+# a closure changing the loop variable is seen by the loop
+let turns = 0
+for (let i = 0; i < 10; i++) {
+    let skip = func() { i = i + 4 }
+    skip()
+    turns = turns + 1
+}
+assert(turns == 2)
+print("closure scopes ok")

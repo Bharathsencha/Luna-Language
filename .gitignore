@@ -2,6 +2,7 @@ bin/
 obj/
 *.o
 *.obj
+!assets/models/test/cube.obj
 *.so
 *.a
 *.exe

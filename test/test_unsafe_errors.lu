@@ -151,3 +151,8 @@ let p = Pair(42)
 # CASE list write out of bounds
 let l = [1, 2, 3]
 l[5] = 1
+# CASE division by zero
+let z = 0
+print(7 / z)
+# CASE modulo by a fraction
+print(5 % 0.5)

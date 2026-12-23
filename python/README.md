@@ -36,8 +36,7 @@ GC-shape workloads (same shapes as the Java G1 suite):
 | **concurrent_map** | Luna | **0.280** | **0.271** | 10.8 | 23.3 |
 | | Python | 0.290 | 0.000 | 0.0 | 15.8 |
 
-\* `binary_trees` Luna reports no GC events: recursion-heavy code doesn't reach
-the VM safepoint counter — a known limitation (same note as the Go/Java suite).
+\* `binary_trees` was measured before recursive calls reached the collector, so these tables show no GC events for it. It now collects about 28 times per run, with a worst pause of 0.4-2.4 ms. Rare pauses above 1 ms were also seen in `object_graph` (2.7 ms) and `map_churn` (1.9 ms).
 
 ### Metric Definitions
 - **User Time (s)**: Total CPU time executing the program's own code (user-mode).

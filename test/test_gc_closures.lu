@@ -1,0 +1,26 @@
+# Function values and captured variables must survive collection when they are
+# stored in objects that are older than they are. Runs under GC stress.
+let old = []
+let table = {"f": null}
+func make(k) {
+    let text = "v{k}"
+    return func(next) {
+        if (next != null) { text = "{next}" }
+        return text
+    }
+}
+let first = make(0)
+for (let r = 0; r < 60; r++) {
+    append(old, make(r))
+    map_set(table, "f", make(r * 2))
+    first("r{r}")
+    for (let j = 0; j < 400; j++) { let junk = [j, "junk {j}"] }
+    let latest = map_get(table, "f")
+    assert(latest(null) == "v{r * 2}")
+    assert(first(null) == "r{r}")
+}
+for (let r = 0; r < 60; r++) {
+    let f = old[r]
+    assert(f(null) == "v{r}")
+}
+print("gc closures ok")

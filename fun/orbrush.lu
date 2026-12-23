@@ -37,6 +37,13 @@ let oy = []
 let oz = []
 let ophase = []
 let ocol = []
+for (let i = 0; i < ORB_N; i++) {
+    append(ox, 0.0)
+    append(oy, 0.0)
+    append(oz, 0.0)
+    append(ophase, 0.0)
+    append(ocol, 0)
+}
 
 func rand_pos() {
     return (rand(to_int(ARENA * 2 - 2)) - (ARENA - 1)) * 1.0

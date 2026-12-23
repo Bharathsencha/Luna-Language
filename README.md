@@ -10,7 +10,7 @@
 
 ---
 
-Luna is a scripting language built from scratch in C. It gives you expressive, JavaScript-style syntax while pushing performance through SIMD vectorization, memory arenas, and a tracing GC with sub-millisecond max pauses. It ships its own 2D/3D OpenGL rendering backend and audio layer, making it a complete platform for creative coding and high-speed scripting.
+Luna is a scripting language built from scratch in C. It gives you expressive, JavaScript-style syntax while pushing performance through SIMD vectorization, memory arenas, and a tracing GC with pauses usually under a millisecond. It ships its own 2D/3D OpenGL rendering backend and audio layer, making it a complete platform for creative coding and high-speed scripting.
 
 ---
 
@@ -21,7 +21,7 @@ Most scripting languages make you choose between ease of use and performance. Lu
 - Write clean, readable code with a familiar JS-inspired syntax
 - Get C and NumPy-level throughput on heavy workloads through native SIMD bridges
 - Ship interactive 2D/3D applications with the built-in OpenGL 3.3 + miniaudio backend
-- Trust the GC — current benchmarks show sub-ms max pause across all shipped workloads
+- Trust the GC — typical worst pause is under 1 ms on every shipped workload; rare outliers reach 2-3 ms
 - Drop into `unsafe` blocks for manual memory control when you need it
 
 ---
@@ -30,7 +30,7 @@ Most scripting languages make you choose between ease of use and performance. Lu
 
 - **Bare-metal performance** — SIMD-accelerated `vec_mul` / `mat_mul` match or beat NumPy. The parser uses a bump-allocated memory arena for O(1) AST allocation, constant folding at parse time, O(1) variable lookups via a djb2 hash table, string interning for pointer-fast name comparisons, and tail-call optimization for self-recursive functions.
 
-- **Sub-ms garbage collector** — incremental tri-color tracing GC with SATB write barriers, young/old generation tracking, remembered-set support, and deadline-bounded incremental marking/sweeping. Worst-case pause is **~0.1–0.15ms** across all shipped benchmark workloads (Go's GC measures 0.03–0.06ms on the same tests). AST and `unsafe` memory are intentionally kept outside the collector's domain.
+- **Sub-ms garbage collector** — incremental tri-color tracing GC with SATB write barriers, young/old generation tracking, remembered-set support, and deadline-bounded incremental marking/sweeping. Worst-case pause is **~0.1–0.15ms** across most shipped benchmark workloads (Go's GC measures 0.03–0.06ms on the same tests). AST and `unsafe` memory are intentionally kept outside the collector's domain.
 
 - **2D/3D graphics and audio** — custom OpenGL 3.3 Core Profile renderer on statically linked GLFW with a 65,536-vertex batch renderer, full 2D shape primitives, FBO render-to-texture, `stb_truetype` font atlas, and Blinn-Phong lit 3D scenes (cameras, lights, meshes, grids). Audio via miniaudio with streaming, one-shot SFX, and real-time FFT. Zero runtime graphics dependencies beyond system OpenGL and X11.
 
@@ -323,7 +323,7 @@ New GC-shape workloads (Java vs Luna; run with `make test-java-gc`):
 
 **Reading it:** where Luna's collector actually runs, its worst pause is **0.08–0.25ms** — better than Java G1 (1.9–6.9ms) and in Go's range (0.03–0.06ms). Java/Go win on raw user time (JIT/AOT vs bytecode VM) and collect far less often (big adaptive young gens vs Luna's fixed 1–8MB).
 
-\* `binary_trees` Luna shows no GC events: recursion-heavy code doesn't reach the safepoint counter — a known limitation (allocation-driven triggering has a liveness bug under investigation).
+\* `binary_trees` was measured before recursive calls reached the collector, so these tables show no GC events for it. It now collects about 28 times per run, with a worst pause of 0.4-2.4 ms. Rare pauses above 1 ms were also seen in `object_graph` (2.7 ms) and `map_churn` (1.9 ms).
 
 Python vs Luna (3-run averages; run with `make test-py`, CSV in `python/python_vs_luna.csv`):
 

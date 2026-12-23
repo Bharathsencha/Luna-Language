@@ -1,0 +1,4 @@
+print("slot", 1, "=", 2.5)
+print("one")
+print()
+print([1, 2], true, null)

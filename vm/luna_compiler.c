@@ -219,9 +219,20 @@ static void begin_scope(Compiler *c, int line) {
     emit_opcode(c, VM_OP_SCOPE_BEGIN, line);
 }
 
+/* Detaches closures from the captured locals deeper than target_depth, so the
+ * registers can be reused and each loop iteration keeps its own variables. */
+static void emit_close_upvals(Compiler *c, int target_depth, int line) {
+    int first = -1;
+    for (int i = c->local_count - 1; i >= 0 && c->locals[i].depth > target_depth; i--) {
+        if (c->locals[i].is_upvalue) first = c->locals[i].reg;
+    }
+    if (first >= 0) emit_2(c, VM_OP_CLOSE_UPVALS, (uint8_t)first, line);
+}
+
 static void end_scope(Compiler *c, int line) {
     c->scope_depth--;
     emit_opcode(c, VM_OP_SCOPE_EXIT, line);
+    emit_close_upvals(c, c->scope_depth, line);
     // Pop locals from scope
     while (c->local_count > 0 && c->locals[c->local_count - 1].depth > c->scope_depth) {
         c->local_count--;
@@ -236,6 +247,7 @@ static void emit_scope_exits(Compiler *c, int target_depth, int line) {
     for (int d = c->scope_depth; d > target_depth; d--) {
         emit_opcode(c, VM_OP_SCOPE_EXIT, line);
     }
+    emit_close_upvals(c, target_depth, line);
 }
 
 static int compile_expr(Compiler *c, AstNode *n, int target_reg);
@@ -896,9 +908,18 @@ static void compile_stmt(Compiler *c, AstNode *n) {
             break;
         }
         case NODE_PRINT: {
-            for (int i = 0; i < n->print.args.count; i++) {
+            int count = n->print.args.count;
+            if (count == 0) { // print() writes an empty line
+                int reg = allocate_reg(c);
+                emit_opcode(c, VM_OP_LOAD_CONST, line);
+                emit_byte(c, (uint8_t)reg, line);
+                emit_16(c, (uint16_t)luna_chunk_add_constant(c->chunk, value_string("")), line);
+                emit_3(c, VM_OP_PRINT, reg, 0, line);
+                c->next_reg = old_reg;
+            }
+            for (int i = 0; i < count; i++) {
                 int reg = compile_expr_to_any_reg(c, n->print.args.items[i]);
-                emit_2(c, VM_OP_PRINT, reg, line);
+                emit_3(c, VM_OP_PRINT, reg, i + 1 < count, line);
                 c->next_reg = old_reg; // free temp immediately
             }
             break;
@@ -990,6 +1011,9 @@ static void compile_stmt(Compiler *c, AstNode *n) {
             }
             if (loop.continue_jumps) free(loop.continue_jumps);
 
+            // Each iteration has its own copy of the loop variable
+            emit_close_upvals(c, c->scope_depth - 1, line);
+
             // Increment
             if (n->forstmt.incr) {
                 compile_expr_to_any_reg(c, n->forstmt.incr);
@@ -1069,6 +1093,8 @@ static void compile_stmt(Compiler *c, AstNode *n) {
                 patch_jump(c, loop.continue_jumps[j]);
             }
             if (loop.continue_jumps) free(loop.continue_jumps);
+
+            emit_close_upvals(c, c->scope_depth - 1, line);
 
             /* i = i + 1 */
             int one_reg = allocate_reg(c);

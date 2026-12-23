@@ -269,7 +269,7 @@ Luna's worst-case pause (0.08-0.15 ms) is in the same league as Go (0.03-0.06 ms
 | object_graph | 0.093 | 0.029 | 2.190 | 0.000 |
 | concurrent_map | 0.257 | 0.039 | **0.103** | 0.636 |
 
-\* `binary_trees` Luna shows no GC events: recursion-heavy code doesn't reach the safepoint counter — a known limitation under investigation.
+\* `binary_trees` was measured before recursive calls reached the collector, so these tables show no GC events for it. It now collects about 28 times per run, with a worst pause of 0.4-2.4 ms. Rare pauses above 1 ms were also seen in `object_graph` (2.7 ms) and `map_churn` (1.9 ms).
 
 Luna's max GC pause is **14-60x lower** than Java G1 on workloads where both collectors run. Java wins on raw user time due to JIT compilation (3-6x faster) but pays with multi-millisecond pauses.
 

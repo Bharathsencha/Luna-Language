@@ -37,7 +37,7 @@ BENCHMARKS = ["alloc_heavy", "long_live", "cycles", "strings",
 PAUSE_TARGET_MS = 0.064  # LUNA_GC_PAUSE_TARGET_US default (64us)
 
 PAUSE_RE = re.compile(r"^GC_PAUSE ([\d.]+)ms phase=(\w+) minor=([01])$")
-STATS_RE = re.compile(r"^LUNA_GC_STATS,([\d.]+),([\d.]+),(\d+)$")
+STATS_RE = re.compile(r"^LUNA_GC_STATS,([\d.]+),([\d.]+),(\d+)(?:,\d+)?$")
 
 PHASE_COLORS = {"mark": "#4f8ef7", "update_refs": "#46c0c0",
                 "sweep": "#7ac142", "minor_collect": "#e58b1e"}

@@ -67,11 +67,18 @@ static void vm_report_stack_overflow(int line) {
         "Luna allows 4096 nested calls. Check for a recursion that never stops.");
 }
 
+static void vm_report_zero_division(int line) {
+    error_report_with_context(ERR_RUNTIME, line, 0,
+        "division by zero",
+        "Check that the divisor is not 0 before dividing");
+}
+
 static void close_upvalues(LunaVM *vm, Value *last) {
     while (vm->open_upvalues && vm->open_upvalues->location >= last) {
         VMUpvalue *upval = vm->open_upvalues;
         upval->closed = *upval->location;
         upval->location = &upval->closed;
+        value_gc_note_write(upval, NULL, &upval->closed);
         vm->open_upvalues = upval->next;
     }
 }
@@ -519,7 +526,7 @@ Value luna_vm_execute(LunaVM *vm) {
         &&do_return, &&do_closure,
         &&do_scope_begin, &&do_scope_exit, &&do_unsafe_begin, &&do_unsafe_end,
         &&do_import,
-        &&do_print, &&do_safepoint
+        &&do_print, &&do_safepoint, &&do_close_upvals
     };
     #ifdef LUNA_VM_DEBUG
     #define DISPATCH() do { \
@@ -885,12 +892,19 @@ Value luna_vm_execute(LunaVM *vm) {
             (r.type == VAL_LIST || r.type == VAL_DENSE_LIST)) {
             res = vec_div_values(l, r);
         } else if (l.type == VAL_INT && r.type == VAL_INT) {
-            if (r.i == 0) res = value_int(0);
-            else if (l.i % r.i == 0) res = value_int(l.i / r.i);
+            if (r.i == 0) {
+                vm_report_zero_division(vm_op_line(chunk, ip));
+                goto vm_runtime_error;
+            }
+            if (l.i % r.i == 0) res = value_int(l.i / r.i);
             else res = value_float((double)l.i / (double)r.i);
         } else {
             double dr = value_to_double(r);
-            res = value_float(dr == 0.0 ? 0.0 : value_to_double(l) / dr);
+            if (dr == 0.0) {
+                vm_report_zero_division(vm_op_line(chunk, ip));
+                goto vm_runtime_error;
+            }
+            res = value_float(value_to_double(l) / dr);
         }
         value_free(slots[dst]);
         slots[dst] = res;
@@ -913,11 +927,14 @@ Value luna_vm_execute(LunaVM *vm) {
         Value l = slots[lhs];
         Value r = slots[rhs];
         Value res;
-        if (l.type == VAL_INT && r.type == VAL_INT) {
-            res = value_int(r.i == 0 ? 0 : l.i % r.i);
-        } else {
-            res = value_int(r.f == 0.0 ? 0 : (long long)value_to_double(l) % (long long)value_to_double(r));
+        // Floats are truncated first, so 5 % 0.5 is also a modulo by zero.
+        long long lm = l.type == VAL_INT ? l.i : (long long)value_to_double(l);
+        long long rm = r.type == VAL_INT ? r.i : (long long)value_to_double(r);
+        if (rm == 0) {
+            vm_report_zero_division(vm_op_line(chunk, ip));
+            goto vm_runtime_error;
         }
+        res = value_int(rm == -1 ? 0 : lm % rm);
         value_free(slots[dst]);
         slots[dst] = res;
         #ifdef __GNUC__
@@ -1291,7 +1308,9 @@ Value luna_vm_execute(LunaVM *vm) {
     {
         uint8_t idx = READ_BYTE();
         uint8_t src = READ_BYTE();
-        Value *loc = frame->upvalues[idx]->location;
+        VMUpvalue *upval = frame->upvalues[idx];
+        Value *loc = upval->location;
+        if (loc == &upval->closed) value_gc_note_write(upval, loc, &slots[src]);
         value_free(*loc);
         *loc = value_copy(slots[src]);
         #ifdef __GNUC__
@@ -2107,8 +2126,24 @@ Value luna_vm_execute(LunaVM *vm) {
     #endif
     {
         uint8_t src = READ_BYTE();
+        uint8_t more = READ_BYTE();
         value_fprint(stdout, slots[src]);
-        printf("\n");
+        putchar(more ? ' ' : '\n');
+        #ifdef __GNUC__
+        DISPATCH();
+        #else
+        break;
+        #endif
+    }
+
+    #ifdef __GNUC__
+    do_close_upvals:
+    #else
+    case VM_OP_CLOSE_UPVALS:
+    #endif
+    {
+        uint8_t first = READ_BYTE();
+        close_upvalues(vm, &slots[first]);
         #ifdef __GNUC__
         DISPATCH();
         #else

@@ -258,3 +258,17 @@ Index Error in /tmp/luna_test_case.lu at line 2:
    2 | l[5] = 1
 
 Hint: Ensure your index is between 0 and len(list)-1
+# CASE division by zero
+Runtime Error in /tmp/luna_test_case.lu at line 2:
+  division by zero
+
+   2 | print(7 / z)
+
+Hint: Check that the divisor is not 0 before dividing
+# CASE modulo by a fraction
+Runtime Error in /tmp/luna_test_case.lu at line 1:
+  division by zero
+
+   1 | print(5 % 0.5)
+
+Hint: Check that the divisor is not 0 before dividing

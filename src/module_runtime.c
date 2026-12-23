@@ -15,6 +15,9 @@
 // Cached Envs are plain heap structs (not GC-managed); their values stay
 // reachable because every live Env is marked by env_gc_mark_active_roots.
 
+// realpath() is hidden by -std=c11 without this
+#define _DEFAULT_SOURCE
+
 #include "module_runtime.h"
 #include "env.h"
 

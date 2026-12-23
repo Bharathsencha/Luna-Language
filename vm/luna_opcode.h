@@ -79,8 +79,9 @@ typedef enum {
     // Imports
     VM_OP_IMPORT,         // VM_OP_IMPORT path_const_idx_16bit, name_count_8bit, [name_const_idx_16bit]*, is_module_use_8bit
 
-    VM_OP_PRINT,          // VM_OP_PRINT src_reg
-    VM_OP_SAFEPOINT       // VM_OP_SAFEPOINT
+    VM_OP_PRINT,          // VM_OP_PRINT src_reg, more_8bit (1: space follows, 0: newline)
+    VM_OP_SAFEPOINT,      // VM_OP_SAFEPOINT
+    VM_OP_CLOSE_UPVALS    // VM_OP_CLOSE_UPVALS first_reg (detach captured locals from first_reg up)
 } Opcode;
 
 #endif // LUNA_OPCODE_H
